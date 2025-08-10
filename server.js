@@ -5,13 +5,15 @@ const { v4: uuidv4 } = require('uuid');
 const path = require('path');
 const fs = require('fs');
 const libre = require('libreoffice-convert');
-const { PDFDocument, rgb } = require('pdf-lib');
+const { PDFDocument } = require('pdf-lib');
 const bodyParser = require('body-parser');
 
 const app = express();
 const PORT = 3000;
 
-app.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }));
+// חשוב: להוסיף פרסר לפני multer
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // אחסון קבצים
 const storage = multer.diskStorage({
@@ -60,7 +62,7 @@ app.post('/upload', (req, res) => {
       }
       fs.writeFileSync(pdfPath, done);
       // שליחת לינק חתימה
-      const link = `http://localhost:${PORT}/sign/${fileId}.pdf`;
+const link = `https://digital-signature-form.vercel.app/sign/${fileId}.pdf`;
       res.send(`<p>המסמך הומר ל-PDF! לחתום כאן:</p><a href="${link}">${link}</a>`);
     });
   });
@@ -126,20 +128,20 @@ app.post('/sign/:pdfFile', async (req, res) => {
     // יצירת PDF חדש עם pdf-lib
     const pdfDoc = await PDFDocument.load(existingPdfBytes);
     const pages = pdfDoc.getPages();
-const lastPage = pages[pages.length - 1];
+    const lastPage = pages[pages.length - 1];
 
     // המרת חתימה לבופר
     const signatureBuffer = Buffer.from(signatureData.replace(/^data:image\/png;base64,/, ''), 'base64');
     const pngImage = await pdfDoc.embedPng(signatureBuffer);
 
-    // הוספת חתימה בדף הראשון למיקום ולגודל שתרצה
+    // הוספת חתימה בדף האחרון למיקום ולגודל שתרצה
     const { width, height } = lastPage.getSize();
-lastPage.drawImage(pngImage, {
-  x: width - 220,
-  y: 50,
-  width: 150,
-  height: 75,
-});
+    lastPage.drawImage(pngImage, {
+      x: width - 220,
+      y: 50,
+      width: 150,
+      height: 75,
+    });
 
     const pdfBytes = await pdfDoc.save();
     const signedPdfPath = path.join(__dirname, 'uploads', 'signed_' + pdfFile);
